@@ -152,6 +152,22 @@ lol sti IN($1) && $2==2 | R16 |
 		"\tstab 1,x"
 		"\tstaa 0,x"
 					| | |
+lol adp loi IN($1) && $2>=0 && $2<=255 && $3==1 | |
+		allocate(R16)
+		"! lol adp loi byte"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tldab $2,x"
+		"\tclra"
+					| %[a] | |
+lol lof IN($1) && $2>=0 && $2<=254 | |
+		allocate(R16)
+		"! lol lof word"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tldab $2+1,x"
+		"\tldaa $2,x"
+					| %[a] | |
 lol IN($1)	| |
 		allocate(R16)
 		"! lol IN($1)"
@@ -181,6 +197,20 @@ lol 	| |
 					| %[a] | |
 
 /* loe: load from external address */
+loe adp loi $2>=0 && $2<=255 && $3==1 | |
+		allocate(R16)
+		"! loe adp loi byte"
+		"\tldx $1"
+		"\tldab $2,x"
+		"\tclra"
+					| %[a] | |
+loe lof $2>=0 && $2<=254 | |
+		allocate(R16)
+		"! loe lof word"
+		"\tldx $1"
+		"\tldab $2+1,x"
+		"\tldaa $2,x"
+					| %[a] | |
 loe	| |
 		allocate(R16)
 		"! loe $1"
