@@ -189,6 +189,22 @@ lol adp loi loc loc cii zlt IN($1) && $2>=0 && $2<=255 && $3==1 && $4==1 && $5==
 		"\ttst $2,x"
 		"\tbmi $7"
 					| | |
+lol adp loi inc loc loc ciu lol adp sti IN($1) && $2>=0 && $2<=255
+    && $3==1 && $5==2 && $6==2 && $1==$8 && $2==$9 && $10==1 | |
+        "! inc byte member"
+        "\tldx <LBl"
+        "\tldx BASE+$1,x"
+        "\tinc $2,x"
+                                        | | |
+
+lol adp loi dec loc loc ciu lol adp sti IN($1) && $2>=0 && $2<=255
+    && $3==1 && $5==2 && $6==2 && $1==$8 && $2==$9 && $10==1 | |
+        "! dec byte member"
+        "\tldx <LBl"
+        "\tldx BASE+$1,x"
+        "\tdec $2,x"
+                                        | | |
+
 lol adp loi IN($1) && $2>=0 && $2<=255 && $3==1 | |
 		allocate(R16)
 		"! lol adp loi byte"
@@ -352,6 +368,20 @@ lal sti IN($1) && $2==2 | R16 |
 		"\tstab BASE+$1+1,x"
 		"\tstaa BASE+$1+0,x"
 					| | |
+lal loi inc loc loc ciu lal sti IN($1) && $2==1
+    && $4==2 && $5==2 && $1==$7 && $8==1 | |
+        "! inc local byte"
+        "\tldx <LBl"
+        "\tinc BASE+$1,x"
+                                        | | |
+
+lal loi dec loc loc ciu lal sti IN($1) && $2==1
+    && $4==2 && $5==2 && $1==$7 && $8==1 | |
+        "! dec local byte"
+        "\tldx <LBl"
+        "\tdec BASE+$1,x"
+                                        | | |
+
 lal loi IN($1) && $2==1 | |
 		allocate(R16)
 		"! lal loi IN($1) && $2==1"
