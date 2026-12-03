@@ -1604,6 +1604,23 @@ ngi ND	| R16 |
 		"1:"
 		"\tjsr Ngi2"
 					| %[1] | |
+loc sli loc loc ciu lal sti $1==1 && $2==2 && $3==2 && $4==2
+    && IN($6) && $7==1 | R16 |
+		"! byte shift loc sli loc loc ciu lal sti"
+		"\taslb"
+		"\tldx <LBl"
+		"\tstab BASE+$6,x"
+					| | |
+
+loc sli loc loc ciu lol adp sti $1==1 && $2==2 && $3==2 && $4==2
+    && IN($6) && $7>=0 && $7<=255 && $8==1 | R16 |
+		"! byte shift loc sli loc loc ciu lol adp sti"
+		"\taslb"
+		"\tldx <LBl"
+		"\tldx BASE+$6,x"
+		"\tstab $7,x"
+					| | |
+
 loc sli ($1==1 && $2==2)	| R16 |
 		"! loc sli $1 $2"
 		"\taslb"
@@ -1618,6 +1635,17 @@ loc sli ($1==2 && $2==2)	| R16 |
 					| %[1] | |
 loc sli ($1==3 && $2==2)	| R16 |
 		"! loc sli $1 $2"
+		"\taslb"
+		"\trola"
+		"\taslb"
+		"\trola"
+		"\taslb"
+		"\trola"
+					| %[1] | |
+loc sli $1==4 && $2==2 | R16 |
+		"! loc sli $1 $2"
+		"\taslb"
+		"\trola"
 		"\taslb"
 		"\trola"
 		"\taslb"
@@ -1642,6 +1670,41 @@ sli ND	| R16 |
 		"\tjsr Trap"
 		"1:"
 		"\tjsr Sli2"
+					| %[1] | |
+loc sri $1==1 && $2==2 | R16 |
+		"! loc sri $1 $2"
+		"\tasra"
+		"\trorb"
+					| %[1] | |
+
+loc sri $1==2 && $2==2 | R16 |
+		"! loc sri $1 $2"
+		"\tasra"
+		"\trorb"
+		"\tasra"
+		"\trorb"
+					| %[1] | |
+
+loc sri $1==3 && $2==2 | R16 |
+		"! loc sri $1 $2"
+		"\tasra"
+		"\trorb"
+		"\tasra"
+		"\trorb"
+		"\tasra"
+		"\trorb"
+					| %[1] | |
+
+loc sri $1==4 && $2==2 | R16 |
+		"! loc sri $1 $2"
+		"\tasra"
+		"\trorb"
+		"\tasra"
+		"\trorb"
+		"\tasra"
+		"\trorb"
+		"\tasra"
+		"\trorb"
 					| %[1] | |
 sri $1==2	| R16 |
 		"! sri $1"
@@ -1953,7 +2016,43 @@ rmu $1==4	| |
 		"! rmu $1==4"
 		"\tjsr Rmu4"
 					| | |
+loc slu $1>=1 && $1<=4 && $2==2 | | | | loc $1 sli $2 |
 slu	| | | | sli $1 |
+loc sru $1==1 && $2==2 | R16 |
+		"! loc sru $1 $2"
+		"\tlsra"
+		"\trorb"
+					| %[1] | |
+
+loc sru $1==2 && $2==2 | R16 |
+		"! loc sru $1 $2"
+		"\tlsra"
+		"\trorb"
+		"\tlsra"
+		"\trorb"
+					| %[1] | |
+
+loc sru $1==3 && $2==2 | R16 |
+		"! loc sru $1 $2"
+		"\tlsra"
+		"\trorb"
+		"\tlsra"
+		"\trorb"
+		"\tlsra"
+		"\trorb"
+					| %[1] | |
+
+loc sru $1==4 && $2==2 | R16 |
+		"! loc sru $1 $2"
+		"\tlsra"
+		"\trorb"
+		"\tlsra"
+		"\trorb"
+		"\tlsra"
+		"\trorb"
+		"\tlsra"
+		"\trorb"
+					| %[1] | |
 sru $1==2	| R16 |
 		"! sru $1==2"
 		"\tjsr Sru2"
@@ -2154,6 +2253,25 @@ zer $1>0 && $1<=256	| |
 
 
 /* GROUP 8 - CONVERT (stack: source, source size, dest. size (top)) */
+
+loc loc cii loc sri lal sti $1==1 && $2==2 && $4==1 && $5==2
+    && IN($6) && $7==1 | R16 |
+		"! byte shift loc loc cii loc sri lal sti"
+		"\tasrb"
+		"\tldx <LBl"
+		"\tstab BASE+$6,x"
+					| | |
+
+loc loc cii loc sli lal sti $1==1 && $2==2 && $4==4 && $5==2
+    && IN($6) && $7==1 | R16 |
+		"! byte shift loc loc cii loc sli lal sti"
+		"\taslb"
+		"\taslb"
+		"\taslb"
+		"\taslb"
+		"\tldx <LBl"
+		"\tstab BASE+$6,x"
+					| | |
 
 loc loc cii lol adp sti $1==1 && $2==2 && $6==1 | | | | lol $4 adp $5 sti $6 |
 
