@@ -152,6 +152,34 @@ lol sti IN($1) && $2==2 | R16 |
 		"\tstab 1,x"
 		"\tstaa 0,x"
 					| | |
+lol adp loi zeq IN($1) && $2>=0 && $2<=255 && $3==1 | |
+		"! lol adp loi zeq branch"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\ttst $2,x"
+		"\tbeq $4"
+					| | |
+lol adp loi zne IN($1) && $2>=0 && $2<=255 && $3==1 | |
+		"! lol adp loi zne branch"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\ttst $2,x"
+		"\tbne $4"
+					| | |
+lol adp loi loc loc cii zge IN($1) && $2>=0 && $2<=255 && $3==1 && $4==1 && $5==2 | |
+		"! lol adp loi loc loc cii zge"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\ttst $2,x"
+		"\tbpl $7"
+					| | |
+lol adp loi loc loc cii zlt IN($1) && $2>=0 && $2<=255 && $3==1 && $4==1 && $5==2 | |
+		"! lol adp loi loc loc cii zlt"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\ttst $2,x"
+		"\tbmi $7"
+					| | |
 lol adp loi IN($1) && $2>=0 && $2<=255 && $3==1 | |
 		allocate(R16)
 		"! lol adp loi byte"
@@ -197,6 +225,30 @@ lol 	| |
 					| %[a] | |
 
 /* loe: load from external address */
+loe adp loi zeq $2>=0 && $2<=255 && $3==1 | |
+		"! loe adp loi zeq branch"
+		"\tldx $1"
+		"\ttst $2,x"
+		"\tbeq $4"
+					| | |
+loe adp loi zne $2>=0 && $2<=255 && $3==1 | |
+		"! loe adp loi zne branch"
+		"\tldx $1"
+		"\ttst $2,x"
+		"\tbne $4"
+					| | |
+loe adp loi loc loc cii zge $2>=0 && $2<=255 && $3==1 && $4==1 && $5==2 | |
+		"! loe adp loi loc loc cii zge"
+		"\tldx $1"
+		"\ttst $2,x"
+		"\tbpl $7"
+					| | |
+loe adp loi loc loc cii zlt $2>=0 && $2<=255 && $3==1 && $4==1 && $5==2 | |
+		"! loe adp loi loc loc cii zlt"
+		"\tldx $1"
+		"\ttst $2,x"
+		"\tbmi $7"
+					| | |
 loe adp loi $2>=0 && $2<=255 && $3==1 | |
 		allocate(R16)
 		"! loe adp loi byte"
