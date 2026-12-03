@@ -161,6 +161,22 @@ lol sti IN($1) && $2==2 | R16 |
 		"\tstab 1,x"
 		"\tstaa 0,x"
 					| | |
+lol adp loi adi IN($1) && $2>=0 && $2<=255 && $3==1 && $4==2 | R16 |
+		"! lol adp loi adi direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\taddb $2,x"
+		"\tadca #0"
+					| %[1] | |
+
+lol adp loi sbi IN($1) && $2>=0 && $2<=255 && $3==1 && $4==2 | R16 |
+		"! lol adp loi sbi direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tsubb $2,x"
+		"\tsbca #0"
+					| %[1] | |
+
 lol adp loi zeq IN($1) && $2>=0 && $2<=255 && $3==1 | |
 		"! lol adp loi zeq branch"
 		"\tldx <LBl"
@@ -205,6 +221,21 @@ lol adp loi dec loc loc ciu lol adp sti IN($1) && $2>=0 && $2<=255
         "\tdec $2,x"
                                         | | |
 
+lol adp loi and IN($1) && $2>=0 && $2<=255 && $3==1 && $4==2 | R16 |
+		"! lol adp loi and direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tandb $2,x"
+		"\tclra"
+					| %[1] | |
+
+lol adp loi ior IN($1) && $2>=0 && $2<=255 && $3==1 && $4==2 | R16 |
+		"! lol adp loi ior direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\torab $2,x"
+					| %[1] | |
+
 lol adp loi IN($1) && $2>=0 && $2<=255 && $3==1 | |
 		allocate(R16)
 		"! lol adp loi byte"
@@ -213,6 +244,22 @@ lol adp loi IN($1) && $2>=0 && $2<=255 && $3==1 | |
 		"\tldab $2,x"
 		"\tclra"
 					| %[a] | |
+lol lof adi IN($1) && $2>=0 && $2<=254 && $3==2 | R16 |
+		"! lol lof adi direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\taddb $2+1,x"
+		"\tadca $2,x"
+					| %[1] | |
+
+lol lof sbi IN($1) && $2>=0 && $2<=254 && $3==2 | R16 |
+		"! lol lof sbi direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tsubb $2+1,x"
+		"\tsbca $2,x"
+					| %[1] | |
+
 lol lof IN($1) && $2>=0 && $2<=254 | |
 		allocate(R16)
 		"! lol lof word"
@@ -368,6 +415,20 @@ lal sti IN($1) && $2==2 | R16 |
 		"\tstab BASE+$1+1,x"
 		"\tstaa BASE+$1+0,x"
 					| | |
+lal loi adi IN($1) && $2==1 && $3==2 | R16 |
+		"! lal loi adi direct"
+		"\tldx <LBl"
+		"\taddb BASE+$1,x"
+		"\tadca #0"
+					| %[1] | |
+
+lal loi sbi IN($1) && $2==1 && $3==2 | R16 |
+		"! lal loi sbi direct"
+		"\tldx <LBl"
+		"\tsubb BASE+$1,x"
+		"\tsbca #0"
+					| %[1] | |
+
 lal loi inc loc loc ciu lal sti IN($1) && $2==1
     && $4==2 && $5==2 && $1==$7 && $8==1 | |
         "! inc local byte"
@@ -381,6 +442,25 @@ lal loi dec loc loc ciu lal sti IN($1) && $2==1
         "\tldx <LBl"
         "\tdec BASE+$1,x"
                                         | | |
+
+lal loi and IN($1) && $2==1 && $3==2 | R16 |
+		"! lal loi and direct"
+		"\tldx <LBl"
+		"\tandb BASE+$1,x"
+		"\tclra"
+					| %[1] | |
+
+lal loi ior IN($1) && $2==1 && $3==2 | R16 |
+		"! lal loi ior direct"
+		"\tldx <LBl"
+		"\torab BASE+$1,x"
+					| %[1] | |
+
+lal loi xor IN($1) && $2==1 && $3==2 | R16 |
+		"! lal loi xor direct"
+		"\tldx <LBl"
+		"\teorb BASE+$1,x"
+					| %[1] | |
 
 lal loi IN($1) && $2==1 | |
 		allocate(R16)
@@ -465,6 +545,21 @@ lxa $1<=255	| |		/* n restricted to a max of 255 */
 
 /* load indirect, $1==size */
 
+lol loi and IN($1) && $2==1 && $3==2 | R16 |
+		"! lol loi and direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tandb 0,x"
+		"\tclra"
+					| %[1] | |
+
+lol loi ior IN($1) && $2==1 && $3==2 | R16 |
+		"! lol loi ior direct"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\torab 0,x"
+					| %[1] | |
+
 lol loi IN($1) && $2==1 | |
 		allocate(R16)
 		"! lol loi IN($1) $2"
@@ -481,6 +576,24 @@ loi $1==1	| R16 |
 		"\tldab 0,x"
 		"\tclra"
 					| %[1] | |
+lae loi adi $2==1 && $3==2 | R16 |
+		"! lae loi adi direct"
+		"\taddb $1"
+		"\tadca #0"
+					| %[1] | |
+
+lae loi sbi $2==1 && $3==2 | R16 |
+		"! lae loi sbi direct"
+		"\tsubb $1"
+		"\tsbca #0"
+					| %[1] | |
+
+lae loi and $2==1 && $3==2 | R16 |
+		"! lae loi and direct"
+		"\tandb $1"
+		"\tclra"
+					| %[1] | |
+
 lae loi $2==1 | |
 		allocate(R16)
 		"! lae loi byte"
