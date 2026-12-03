@@ -2003,6 +2003,8 @@ zer $1>0 && $1<=256	| |
 
 /* GROUP 8 - CONVERT (stack: source, source size, dest. size (top)) */
 
+loc loc cii lol adp sti $1==1 && $2==2 && $6==1 | | | | lol $4 adp $5 sti $6 |
+
 loc loc cii $1==1 && $2==2	| R16 |
 		"! loc loc cii $1==1 && $2==2"
 		"\tclra"
