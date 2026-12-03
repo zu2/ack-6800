@@ -1,0 +1,10 @@
+/* MC6800 descriptor table for ACK target optimizer. */
+
+MAXOP 2;
+
+%%;
+%%;
+
+clra : clra -> clra ;
+
+%%;

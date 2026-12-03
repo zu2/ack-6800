@@ -37,15 +37,16 @@ name be
 	stdout
 	need .e
 end
-#name asopt
-#        from .s
-#        to .so
-#        program /usr/bin/cat
-#        args > <
-#        optimizer
-#        stdin
-#        stdout
-#end
+# Remove CG diagnostic lines before matching adjacent instructions.
+name asopt
+	from .s
+	to .so
+	program /usr/bin/sed
+	args /^!/d | {EM}/lib/ack/{PLATFORM}/top
+	optimizer
+	stdin
+	stdout
+end
 name as
 	from .s.so
         to .o
