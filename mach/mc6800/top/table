@@ -3,8 +3,19 @@
 MAXOP 2;
 
 %%;
+
+OFF1, OFF2 {true};
+
 %%;
 
 clra : clra -> clra ;
 
+ldx <LBl : ldab OFF1,x : ldaa OFF2,x : ldx <LBl
+	-> ldx <LBl : ldab OFF1,x : ldaa OFF2,x ;
+ldx <LBl : ldab OFF1,x : clra : ldx <LBl
+	-> ldx <LBl : ldab OFF1,x : clra ;
+ldx <LBl : addb OFF1,x : adca OFF2,x : ldx <LBl
+	-> ldx <LBl : addb OFF1,x : adca OFF2,x ;
+ldx <LBl : subb OFF1,x : sbca OFF2,x : ldx <LBl
+	-> ldx <LBl : subb OFF1,x : sbca OFF2,x ;
 %%;
