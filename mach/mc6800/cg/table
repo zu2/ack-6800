@@ -2674,7 +2674,7 @@ tgt	| R16 |
 bra	| |
 		remove(ALL)
 		"! bra"
-		"\tjmp $1"
+		"\tbra $1"
 					| | |
 loc blt | R16 |
 		"! loc blt $1"
