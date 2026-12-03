@@ -119,6 +119,15 @@ ldc	 | |
 					| %[a] | |
 /* lol: load local var or arg, $1==offset*/
 /* p->q = r ; */
+loc lol adp sti $1>=1 && $1<=255 && IN($2)
+    && $3>=0 && $3<=255 && $4==1 | |
+		allocate(R16)
+		"! loc lol adp sti byte"
+		"\tldx <LBl"
+		"\tldx BASE+$2,x"
+		"\tldab #[$1].l"
+		"\tstab $3,x"
+					| | |
 lol adp sti IN($1) && $2>=0 && $2<=255 && $3==1 | R16 |
         "! lol adp sti IN($1) $2 $3"
         "\tldx <LBl"
