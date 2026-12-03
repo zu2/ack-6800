@@ -260,6 +260,26 @@ lol lof sbi IN($1) && $2>=0 && $2<=254 && $3==2 | R16 |
 		"\tsbca $2,x"
 					| %[1] | |
 
+lol lof loi IN($1) && $2>=0 && $2<=254 && $3==1 | |
+		allocate(R16)
+		"! lol lof loi byte"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tldx $2,x"
+		"\tldab 0,x"
+		"\tclra"
+					| %[a] | |
+
+lol lof loi IN($1) && $2>=0 && $2<=254 && $3==2 | |
+		allocate(R16)
+		"! lol lof loi word"
+		"\tldx <LBl"
+		"\tldx BASE+$1,x"
+		"\tldx $2,x"
+		"\tldab 1,x"
+		"\tldaa 0,x"
+					| %[a] | |
+
 lol lof IN($1) && $2>=0 && $2<=254 | |
 		allocate(R16)
 		"! lol lof word"
