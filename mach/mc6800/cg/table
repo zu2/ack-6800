@@ -442,6 +442,12 @@ loi $1==1	| R16 |
 		"\tldab 0,x"
 		"\tclra"
 					| %[1] | |
+lae loi $2==1 | |
+		allocate(R16)
+		"! lae loi byte"
+		"\tldab $1"
+		"\tclra"
+					| %[a] | |
 lae loi $2==2 | |
 		allocate(R16)
 		"! lae loi $1==2"
