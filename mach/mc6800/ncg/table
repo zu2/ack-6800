@@ -1,0 +1,2250 @@
+/* Keep operand patterns visible; share only the emitted comparison. */
+#define BRANCH_COMPARE(type, hi, lo, label) \
+    cmpa {type, hi} \
+    jxx[1] {addr, label} \
+    jxx[2] {addr, "1f"} \
+    cmpb {type, lo} \
+    jxx[3] {addr, label} \
+    1:
+
+#define BRANCH_EQUAL(type, hi, lo, label) \
+    cmpa {type, hi} \
+    bne {addr, "1f"} \
+    cmpb {type, lo} \
+    beq {addr, label} \
+    1:
+
+#define BRANCH_NOT_EQUAL(type, hi, lo, label) \
+    cmpa {type, hi} \
+    bne {addr, label} \
+    cmpb {type, lo} \
+    bne {addr, label}
+
+#define BRANCH_SUBTRACT(type, hi, lo, label) \
+    subb {type, lo} \
+    sbca {type, hi} \
+    jxx[1] {addr, label}
+
+rcsid = "MC6800 probe"
+EM_WSIZE = 2
+EM_PSIZE = 2
+EM_BSIZE = 4
+
+PROPERTIES
+bytehi(1) bytelo(1) wordreg(2) indexreg(2) workregs(4)
+
+REGISTERS
+a : bytehi.
+b : bytelo.
+ab = a+b : wordreg.
+x : indexreg.
+abx = ab+x : workregs.
+
+TOKENS
+signed_byte = { bytelo reg; } 2 reg.
+unsigned_byte = { bytelo reg; } 2 reg.
+byte_constant = { INT value; } 1 value.
+zeroword = { ADDR name; } 2 "<" name.
+framebase = { ADDR name; } 2 "<" name.
+stack_local = { INT off; } 2 off.
+unaliased_local = { INT off; } 2 off.
+byte_local = { INT off; } 2 off.
+integer_constant = { INT value; } 2 value.
+zero_constant = { INT value; } 2 value.
+immediate = { INT value; } 1 "#" value.
+indirect = { INT off; } 2 off.
+idx = { INT off; } 1 off ",x".
+direct = { ADDR name; } 1 "<" name.
+addr = { ADDR label; } 2 label.
+global = { ADDR name; } 2 name.
+byte_global = { ADDR name; } 2 name.
+labeladdr = { ADDR name; } 2 "#" name.
+localaddr = { INT off; } 2 off.
+byte_indexed = { indexreg reg; INT off; } 2 off "," reg.
+word_indexed = { indexreg reg; INT off; } 2 off "," reg.
+indexaddr = { indexreg reg; INT off; } 2 off "," reg.
+
+SETS
+/* Local tokens contain displacements from LBl; the whole access must fit. */
+local = stack_local + unaliased_local.
+constant = integer_constant + zero_constant.
+words = wordreg + indexreg.
+byte_memory = byte_local + byte_global + byte_indexed.
+byte_registers = signed_byte + unsigned_byte.
+unsigned_bytes = byte_memory + unsigned_byte.
+low_bytes = unsigned_bytes + signed_byte.
+low_sources = low_bytes + local + global + zeroword + indirect + word_indexed
+            + integer_constant.
+frame_sources = byte_local + local + indirect.
+memory = stack_local + byte_local + indirect + global + zeroword + byte_global + byte_indexed + word_indexed.
+values = byte_registers + byte_indexed + word_indexed + indexaddr + words + local + byte_local + global + zeroword + byte_global + constant + labeladdr + localaddr + indirect.
+
+INSTRUCTIONS
+comidx "com" idx:rw kills :cc cost(2,7).
+txs cost(1,4).
+lsrb kills b:cc ab cost(1,2).
+ble addr:ro cost(2,4).
+bgt addr:ro cost(2,4).
+decidx "dec" idx:rw kills :cc cost(2,7).
+tstidx "tst" idx:ro kills :cc cost(2,7).
+andb immediate:ro kills b:cc ab cost(2,2).
+incaddr "inc" addr:rw kills :cc cost(3,6).
+pushx "jsr Pushx" kills a:cc b ab x cost(3,50).
+/* CPX sets Z from all 16 bits; only equality uses it here. */
+cpx direct:ro kills :cc cost(2,3).
+subb idx:ro kills b:cc ab cost(2,5).
+sbca idx:ro kills a:cc ab cost(2,5).
+subb addr:ro kills b:cc ab cost(3,4).
+sbca addr:ro kills a:cc ab cost(3,4).
+subb direct:ro kills b:cc ab cost(2,3).
+sbca direct:ro kills a:cc ab cost(2,3).
+cmpa idx:ro kills :cc cost(2,5).
+cmpa addr:ro kills :cc cost(3,4).
+clr idx:wo kills :cc cost(2,7).
+clr addr:wo kills :cc cost(3,6).
+cmpb idx:ro kills :cc cost(2,5).
+cmpb addr:ro kills :cc cost(3,4).
+flags_known "! flags" bytehi+bytelo+indexreg:ro:cc cost(0,0).
+cpx immediate:ro kills :cc cost(3,3).
+tfrxd "jsr TfrXD" kills a:cc b ab cost(3,25).
+ldab byte_indexed:ro kills b:cc ab cost(2,5).
+ldab word_indexed:ro kills b:cc ab cost(2,5).
+ldaa word_indexed:ro kills a:cc ab cost(2,5).
+ldx word_indexed:ro kills x:cc cost(2,6).
+opb "invalid" byte_indexed:ro kills b:cc ab cost(2,5).
+opb "invalid" word_indexed:ro kills b:cc ab cost(2,5).
+opa "invalid" word_indexed:ro kills a:cc ab cost(2,5).
+aba kills a:cc ab cost(1,2).
+suba immediate:ro kills a:cc ab cost(2,2).
+jsridx "jsr" idx:ro kills a:cc b ab x cost(2,8).
+subb immediate:ro kills b:cc ab cost(2,2).
+bmi addr:ro cost(2,4).
+coma kills a:cc ab cost(1,2).
+comb kills b:cc ab cost(1,2).
+nega kills a:cc ab cost(1,2).
+negb kills b:cc ab cost(1,2).
+sts direct:wo kills :cc cost(2,5).
+lds direct:ro kills :cc cost(2,4).
+tba kills a:cc ab cost(1,2).
+tab kills b:cc ab cost(1,2).
+asra kills a:cc ab cost(1,2).
+lsra kills a:cc ab cost(1,2).
+rorb kills b:cc ab cost(1,2).
+incidx "inc" idx:rw kills :cc cost(2,7).
+ldx immediate:ro kills x:cc cost(3,3).
+ldxi "ldx" labeladdr:ro kills x:cc cost(3,3).
+ldx addr:ro kills x:cc cost(3,5).
+stx addr:wo kills :cc cost(3,6).
+ldab addr:ro kills b:cc ab cost(3,4).
+ldaa addr:ro kills a:cc ab cost(3,4).
+stab addr:wo kills :cc cost(3,5).
+staa addr:wo kills :cc cost(3,5).
+staa idx:wo kills :cc cost(2,6).
+addb immediate:ro kills b:cc ab cost(2,2).
+adca immediate:ro kills a:cc ab cost(2,2).
+inx kills x:cc cost(1,4).
+dex kills x:cc cost(1,4).
+aslb kills b:cc ab cost(1,2).
+rola kills a:cc ab cost(1,2).
+asrb kills b:cc ab cost(1,2).
+rolb kills b:cc ab cost(1,2).
+sbca immediate:ro kills a:cc ab cost(2,2).
+clrb kills b:cc ab cost(1,2).
+tstb kills :cc cost(1,2).
+opb "invalid" immediate:ro kills b:cc ab cost(2,2).
+opa "invalid" immediate:ro kills a:cc ab cost(2,2).
+opb "invalid" idx:ro kills b:cc ab cost(2,5).
+opa "invalid" idx:ro kills a:cc ab cost(2,5).
+opb "invalid" direct:ro kills b:cc ab cost(2,3).
+opa "invalid" direct:ro kills a:cc ab cost(2,3).
+opb "invalid" addr:ro kills b:cc ab cost(3,4).
+opa "invalid" addr:ro kills a:cc ab cost(3,4).
+jxx "invalid" addr:ro cost(2,4).
+cmpa direct:ro kills :cc cost(2,3).
+cmpb direct:ro kills :cc cost(2,3).
+beq addr:ro cost(2,4).
+bpl addr:ro cost(2,4).
+cmpa immediate:ro kills :cc cost(2,2).
+cmpb immediate:ro kills :cc cost(2,2).
+bne addr:ro cost(2,4).
+bra addr:ro cost(2,4).
+stbidx "stab" idx:wo kills :cc cost(2,6).
+jsr addr:ro kills a:cc b ab x cost(3,9).
+jsr kills a:cc b ab x cost(3,9).
+/* Tlt/Tle/Tge/Tgt preserve X and application memory. */
+boolean_test kills a:cc b ab cost(3,9).
+ldab immediate:ro kills b:cc ab cost(2,2).
+ldaa immediate:ro kills a:cc ab cost(2,2).
+lbframe "ldx <LB" kills x:cc cost(2,4).
+frame "ldx <LBl" kills x:cc cost(2,4).
+ldx idx:ro kills x:cc cost(2,6).
+staa direct:wo kills :cc cost(2,4).
+stab direct:wo kills :cc cost(2,4).
+addb direct:ro kills b:cc ab cost(2,3).
+adca direct:ro kills a:cc ab cost(2,3).
+ldx direct:ro kills x:cc cost(2,4).
+stx direct:wo kills :cc cost(2,5).
+ldab direct:ro kills b:cc ab cost(2,3).
+ldaa direct:ro kills a:cc ab cost(2,3).
+tsx kills x cost(1,4).
+ins cost(1,4).
+ldab idx:ro kills b:cc ab cost(2,5).
+ldaa idx:ro kills a:cc ab cost(2,5).
+clra kills a:cc ab cost(1,2).
+addb idx:ro kills b:cc ab cost(2,5).
+adca idx:ro kills a:cc ab cost(2,5).
+jmp addr:ro cost(3,3).
+psha cost(1,4).
+pshb cost(1,4).
+pula kills a ab cost(1,4).
+pulb kills b ab cost(1,4).
+tsta kills :cc cost(1,2).
+
+
+
+
+MOVES
+from bytelo to bytelo
+  gen
+
+from byte_registers to bytelo
+  gen move %1.reg,%2
+
+from signed_byte to wordreg
+  gen clra.
+      asrb.
+      rolb.
+      sbca {immediate, 0}
+      flags_known a
+
+from unsigned_byte to wordreg
+  gen clra.
+      flags_known a
+
+from indexreg to global
+  gen stx {addr, %2.name}
+      flags_known x
+
+from byte_constant %value==0 to bytelo
+  gen clrb.
+      flags_known b
+
+from byte_constant to bytelo
+  gen ldab {immediate, %1.value}
+      flags_known b
+
+/* AB is the only wordreg; moving it to itself needs no code. */
+from wordreg to wordreg
+  gen
+
+from integer_constant to bytelo
+  gen move {byte_constant, %1.value & 255},%2
+
+from zeroword to wordreg
+  gen ldab {direct, %1.name+1}
+      ldaa {direct, %1.name}
+      flags_known a
+
+from zeroword to indexreg
+  gen ldx {direct, %1.name}
+      flags_known x
+
+from indexreg to wordreg
+  gen tfrxd.
+      flags_known a
+
+from framebase to indexreg
+  gen ldx {direct, %1.name}
+      flags_known x
+
+from byte_local to bytelo
+  gen move {framebase, "LBl"},x
+      ldab {idx, %1.off}
+      flags_known b
+
+from byte_global to bytelo
+  gen ldab {addr, %1.name}
+      flags_known b
+
+from byte_indexed to bytelo
+  gen ldab %1
+      flags_known b
+
+from local to bytelo
+  gen move {byte_local, %1.off+1},%2
+
+from global to bytelo
+  gen move {byte_global, %1.name+1},%2
+
+from zeroword to bytelo
+  gen ldab {direct, %1.name+1}
+      flags_known b
+
+from word_indexed to bytelo
+  gen move {byte_indexed, %1.reg, %1.off+1},%2
+
+from zero_constant to word_indexed
+  gen clr {idx, %2.off+1}
+      clr {idx, %2.off}
+
+from wordreg to word_indexed
+  gen stbidx {idx, %2.off+1}
+      staa {idx, %2.off}
+      flags_known a
+
+from zero_constant to local
+  gen move {framebase, "LBl"},x
+      clr {idx, %2.off+1}
+      clr {idx, %2.off}
+
+from wordreg to local
+  gen move {framebase, "LBl"},x
+      stbidx {idx, %2.off+1}
+      staa {idx, %2.off}
+      flags_known a
+
+from zero_constant to global
+  gen clr {addr, %2.name+1}
+      clr {addr, %2.name}
+
+from wordreg to global
+  gen stab {addr, %2.name+1}
+      staa {addr, %2.name}
+      flags_known a
+
+from byte_indexed to wordreg
+  gen ldab %1
+      clra.
+      flags_known a
+
+from word_indexed to wordreg
+  gen ldab {word_indexed, %1.reg, %1.off+1}
+      ldaa %1
+      flags_known a
+
+from word_indexed to indexreg
+  gen ldx %1
+      flags_known x
+
+from indexaddr to wordreg
+  gen move %1.reg,%2
+      addb {immediate, %1.off & 255}
+      adca {immediate, (%1.off >> 8) & 255}
+      flags_known a
+
+from global to wordreg
+  gen ldab {addr, %1.name+1}
+      ldaa {addr, %1.name}
+      flags_known a
+
+from global to indexreg
+  gen ldx {addr, %1.name}
+      flags_known x
+
+from byte_global to wordreg
+  gen ldab {addr, %1.name}
+      clra.
+      flags_known a
+
+from labeladdr to indexreg
+  gen ldxi %1
+      flags_known x
+
+from labeladdr to wordreg
+  gen move %1,x
+      move x,%2
+
+from constant to indexreg
+  gen ldx {immediate, %1.value}
+      flags_known x
+
+from localaddr to wordreg
+  gen ldab {direct, "LB+1"}
+      ldaa {direct, "LB"}
+      addb {immediate, %1.off & 255}
+      adca {immediate, (%1.off >> 8) & 255}
+      flags_known a
+
+from wordreg to indexreg
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      ldx {direct, "TMP"}
+      flags_known x
+
+from byte_local to wordreg
+  gen move {framebase, "LBl"},x
+      ldab {idx, %1.off}
+      clra.
+      flags_known a
+
+from constant %value==0 to wordreg
+  gen clrb.
+      clra.
+      flags_known a
+
+from constant (%value & 255)==0 to wordreg
+  gen clrb.
+      ldaa {immediate, (%1.value >> 8) & 255}
+      flags_known a
+
+from constant (%value & 255)==((%value >> 8) & 255) to wordreg
+  gen ldab {immediate, %1.value & 255}
+      tba.
+      flags_known a
+
+from constant %value>=0 && %value<=255 to wordreg
+  gen ldab {immediate, %1.value}
+      clra.
+      flags_known a
+
+from constant to wordreg
+  gen ldab {immediate, %1.value & 255}
+      ldaa {immediate, (%1.value >> 8) & 255}
+      flags_known a
+
+from local to wordreg
+  gen move {framebase, "LBl"},x
+      ldab {idx, %1.off+1}
+      ldaa {idx, %1.off}
+      flags_known a
+
+from local to indexreg
+  gen move {framebase, "LBl"},x
+      ldx {idx, %1.off}
+      flags_known x
+
+from indirect to wordreg
+  gen move {stack_local, %1.off},x
+      ldab {idx, 1}
+      ldaa {idx, 0}
+      flags_known a
+
+from indirect to indexreg
+  gen move {stack_local, %1.off},x
+      ldx {idx, 0}
+      flags_known x
+
+from indirect to bytelo
+  gen move {stack_local, %1.off},x
+      move {byte_indexed, x, 1},%2
+
+TESTS
+to test bytehi
+  gen tsta.
+      flags_known a
+
+to test bytelo
+  gen tstb.
+      flags_known b
+
+to test indexreg
+  gen cpx {immediate, 0}
+      flags_known x
+
+STACKINGRULES
+from constant (%value & 255)==((%value >> 8) & 255) to STACK
+  uses bytelo
+  gen move {byte_constant, %1.value & 255},%a
+      pshb.
+      pshb.
+
+from byte_registers to STACK
+  uses bytehi
+  gen move %1,ab
+      pshb.
+      psha.
+
+from byte_registers to STACK
+  gen staa {direct, "ARTH"}
+      move %1,ab
+      pshb.
+      psha.
+      ldaa {direct, "ARTH"}
+      flags_known a
+
+/* These sources can be read into AB without changing X. */
+from constant+global+zeroword+byte_global+byte_indexed+word_indexed+indexaddr+localaddr to STACK
+  uses wordreg
+  gen move %1,%a
+      pshb.
+      psha.
+
+from labeladdr to STACK
+  uses workregs
+  gen ldxi %1
+      pushx.
+
+from labeladdr to STACK
+  uses wordreg
+  gen stx {direct, "ADDR"}
+      ldxi %1
+      pushx.
+      ldx {direct, "ADDR"}
+      flags_known x
+
+from labeladdr to STACK
+  uses indexreg
+  gen stab {direct, "ARTH+1"}
+      staa {direct, "ARTH"}
+      ldxi %1
+      pushx.
+      ldab {direct, "ARTH+1"}
+      ldaa {direct, "ARTH"}
+      flags_known a
+
+from labeladdr to STACK
+  gen stx {direct, "ADDR"}
+      stab {direct, "ARTH+1"}
+      staa {direct, "ARTH"}
+      ldxi %1
+      pushx.
+      ldab {direct, "ARTH+1"}
+      ldaa {direct, "ARTH"}
+      ldx {direct, "ADDR"}
+      flags_known x
+
+from frame_sources to STACK
+  uses workregs
+  gen move %1,ab
+      pshb.
+      psha.
+
+from frame_sources to STACK
+  uses wordreg
+  gen stx {direct, "ADDR"}
+      move %1,%a
+      pshb.
+      psha.
+      ldx {direct, "ADDR"}
+      flags_known x
+
+from wordreg to STACK
+  gen pshb.
+      psha.
+
+from indexreg to STACK
+  uses wordreg
+  gen move %1,%a
+      pshb.
+      psha.
+
+from indexreg to STACK
+  gen stx {direct, "TMP"}
+      stab {direct, "ARTH+1"}
+      staa {direct, "ARTH"}
+      ldab {direct, "TMP+1"}
+      ldaa {direct, "TMP"}
+      pshb.
+      psha.
+      ldab {direct, "ARTH+1"}
+      ldaa {direct, "ARTH"}
+      flags_known a
+
+from constant+global+zeroword+byte_global+byte_indexed+word_indexed+indexaddr+localaddr to STACK
+  gen stab {direct, "ARTH+1"}
+      staa {direct, "ARTH"}
+      move %1,ab
+      pshb.
+      psha.
+      ldab {direct, "ARTH+1"}
+      ldaa {direct, "ARTH"}
+      flags_known a
+
+from frame_sources to STACK
+  uses indexreg
+  gen stab {direct, "ARTH+1"}
+      staa {direct, "ARTH"}
+      move %1,ab
+      pshb.
+      psha.
+      ldab {direct, "ARTH+1"}
+      ldaa {direct, "ARTH"}
+      flags_known a
+
+from frame_sources to STACK
+  gen stx {direct, "ADDR"}
+      stab {direct, "ARTH+1"}
+      staa {direct, "ARTH"}
+      move %1,ab
+      pshb.
+      psha.
+      ldab {direct, "ARTH+1"}
+      ldaa {direct, "ARTH"}
+      ldx {direct, "ADDR"}
+      flags_known x
+
+COERCIONS
+/* Materialize a local address when direct frame access does not fit. */
+from localaddr
+  uses workregs
+  gen move %1,ab
+      move ab,x
+  yields {indexaddr, x, 0}
+
+from indexreg
+  yields {indexaddr, %1, 0}
+
+from local+global+zeroword+labeladdr+constant+wordreg+word_indexed+indirect
+  uses reusing %1,indexreg=%1
+  yields {indexaddr, %a, 0}
+
+from STACK
+  uses indexreg
+  gen tsx.
+      ldx {idx, 0}
+      ins.
+      ins.
+  yields {indexaddr, %a, 0}
+
+from byte_registers
+  uses reusing %1,wordreg=%1
+  yields %a
+
+from local+global+zeroword+labeladdr+constant+wordreg+word_indexed+indirect
+  uses reusing %1,indexreg=%1
+  yields %a
+
+from local+byte_local+indirect+indexreg+constant+global+zeroword+byte_global+labeladdr+localaddr+byte_indexed+word_indexed+indexaddr
+  uses reusing %1,wordreg=%1
+  yields %a
+
+from indexaddr %off==0
+  yields %1.reg
+
+from STACK
+  uses indexreg
+  gen tsx.
+      ldx {idx, 0}
+      ins.
+      ins.
+  yields x
+
+from STACK
+  uses wordreg
+  gen pula.
+      pulb.
+  yields ab
+
+PATTERNS
+/* pat cmi $1==2 call binary_word_helper("jsr Cmi2") */
+proc binary_word_helper
+  with values STACK
+  uses reusing %1,wordreg=%1
+  gen jsr[1].
+  yields ab
+
+/* pat tlt call unary_word_helper("jsr Tlt") */
+proc unary_word_helper
+  with values
+  uses reusing %1,wordreg=%1
+  gen boolean_test[1].
+  yields ab
+
+/* pat loc sli $2==2 call shift_by_constant("jsr Sli2") */
+proc shift_by_constant example loc sli
+  with values STACK
+  uses reusing %1,wordreg=%1
+  gen pshb.
+      psha.
+      ldab {immediate, $1 & 255}
+      jsr[1].
+  yields ab
+
+pat sbs $1==2 leaving sbi 2
+
+pat mli $1==4
+  with STACK
+  gen jsr {addr, "Mli4"}
+
+pat mlu $1==4
+  with STACK
+  gen jsr {addr, "Mlu4"}
+
+pat cms $1==2 leaving cmu 2
+pat inl $1>=0-240 && $1<=14
+  kills local %off<240+$1+2 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+2, indirect+byte_indexed+word_indexed
+  gen move {framebase, "LBl"},x
+      incidx {idx, 240+$1+1}
+      bne {addr, "1f"}
+      incidx {idx, 240+$1}
+      1:
+
+pat inl leaving lol $1 inc stl $1
+
+pat del $1>=0-240 && $1<=14
+  kills local %off<240+$1+2 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+2, indirect+byte_indexed+word_indexed
+  gen move {framebase, "LBl"},x
+      tstidx {idx, 240+$1+1}
+      bne {addr, "1f"}
+      decidx {idx, 240+$1}
+      1:
+      decidx {idx, 240+$1+1}
+
+pat del leaving lol $1 dec stl $1
+
+pat lpi
+  yields {labeladdr, $1}
+
+pat cai
+  with indexreg STACK
+  kills ALL
+  gen jsridx {idx, 0}
+
+pat dec
+  with wordreg
+  gen subb {immediate, 1}
+      sbca {immediate, 0}
+      flags_known a
+
+  yields %1
+
+pat sil $1<(0-240) || $1>14 leaving lol $1 sti 2
+
+pat sil
+  with wordreg
+  kills memory
+  gen move {framebase, "LBl"},x
+      ldx {idx, 240+$1}
+      stbidx {idx, 1}
+      staa {idx, 0}
+      flags_known a
+
+pat cmp leaving cmu 2
+
+pat blt leaving cmi 2 zlt $1
+pat ble leaving cmi 2 zle $1
+pat bgt leaving cmi 2 zgt $1
+pat bge leaving cmi 2 zge $1
+pat cmi zeq $1==2 leaving beq $2
+pat cmi zne $1==2 leaving bne $2
+pat cmu zeq $1==2 leaving beq $2
+pat cmu zne $1==2 leaving bne $2
+
+#define LOAD_FRAME move {framebase, "LBl"},x
+
+#define BYTE_COMPARE_CASE(kind, setup, mode, operand, branch, label) \
+  with kind unsigned_bytes STACK \
+  uses reusing %2,bytelo=%2 \
+  gen setup \
+      cmpb {mode, operand} \
+      branch {addr, label}
+
+/* Both operands are promoted unsigned bytes. */
+#define BYTE_COMPARE_CASES(branch, label) \
+  BYTE_COMPARE_CASE(byte_local, LOAD_FRAME, idx, %1.off, branch, label) \
+  BYTE_COMPARE_CASE(byte_global, , addr, %1.name, branch, label)
+
+#define WORD_COMPARE_CASE(kind, mode, high, low, compare, label) \
+  with kind wordreg STACK \
+  gen compare(mode, high, low, label)
+
+/* kind, addressing mode, high byte, low byte */
+#define WORD_COMPARE_CASES(compare, label) \
+  WORD_COMPARE_CASE(constant, immediate, \
+      (%1.value >> 8) & 255, %1.value & 255, compare, label) \
+  WORD_COMPARE_CASE(global, addr, %1.name, %1.name+1, compare, label) \
+  WORD_COMPARE_CASE(zeroword, direct, %1.name, %1.name+1, compare, label) \
+  WORD_COMPARE_CASE(word_indexed, idx, %1.off, %1.off+1, compare, label)
+
+proc subtract_compare_branch example cmu zlt
+  BYTE_COMPARE_CASES(jxx[2], $2)
+  WORD_COMPARE_CASES(BRANCH_SUBTRACT, $2)
+
+  with indexreg wordreg STACK
+  gen stx {direct, "TMP"}
+      BRANCH_SUBTRACT(direct, "TMP", "TMP+1", $2)
+
+
+proc compare_branch example cmu zlt
+  BYTE_COMPARE_CASES(jxx[3], $2)
+  WORD_COMPARE_CASES(BRANCH_COMPARE, $2)
+
+  with indexreg wordreg STACK
+  gen stx {direct, "TMP"}
+      BRANCH_COMPARE(direct, "TMP", "TMP+1", $2)
+
+
+pat cmi zlt $1==2 call subtract_compare_branch("blt","bcs")
+pat cmi zle $1==2 call compare_branch("blt","bgt","bls")
+pat cmi zgt $1==2 call compare_branch("bgt","blt","bhi")
+pat cmi zge $1==2 call subtract_compare_branch("bge","bcc")
+
+pat cmu zlt $1==2 call subtract_compare_branch("bcs","bcs")
+pat cmu zle $1==2 call compare_branch("bcs","bhi","bls")
+pat cmu zgt $1==2 call compare_branch("bhi","bcs","bhi")
+pat cmu zge $1==2 call subtract_compare_branch("bcc","bcc")
+
+pat cmi $1==2 call binary_word_helper("jsr Cmi2")
+
+pat cmu $1==2 call binary_word_helper("jsr Cmu2")
+
+pat cmi $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Cmi4"}
+  yields ab
+
+pat cmu $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Cmu4"}
+  yields ab
+
+pat zlt
+  with signed_byte STACK
+  gen test %1.reg
+      bmi {addr, $1}
+
+  with wordreg STACK
+  gen test %1.1
+      bmi {addr, $1}
+
+pat zge
+  with signed_byte STACK
+  gen test %1.reg
+      bpl {addr, $1}
+
+  with wordreg STACK
+  gen test %1.1
+      bpl {addr, $1}
+
+pat zle
+  with signed_byte STACK
+  gen test %1.reg
+      ble {addr, $1}
+
+  with wordreg STACK
+  gen test %1.1
+      bmi {addr, $1}
+      bne {addr, "1f"}
+      test %1.2
+      beq {addr, $1}
+      1:
+
+pat zgt
+  with signed_byte STACK
+  gen test %1.reg
+      bgt {addr, $1}
+
+  with wordreg STACK
+  gen test %1.1
+      bmi {addr, "1f"}
+      bne {addr, $1}
+      test %1.2
+      bne {addr, $1}
+      1:
+
+pat tlt call unary_word_helper("jsr Tlt")
+
+pat tle call unary_word_helper("jsr Tle")
+
+pat teq
+  with low_bytes
+  uses reusing %1,bytelo=%1
+  gen cmpb {immediate, 1}
+      ldab {immediate, 0}
+      rolb.
+      flags_known b
+  yields {unsigned_byte, %a}
+
+  with wordreg
+  gen aba.
+      adca {immediate, 0}
+      clrb.
+      suba {immediate, 1}
+      rolb.
+      clra.
+      flags_known a
+
+  yields ab
+
+pat tne
+  with low_bytes
+  uses reusing %1,bytelo=%1
+  gen negb.
+      ldab {immediate, 0}
+      rolb.
+      flags_known b
+  yields {unsigned_byte, %a}
+
+  with wordreg
+  gen aba.
+      adca {immediate, 0}
+      clrb.
+      nega.
+      rolb.
+      clra.
+      flags_known a
+
+  yields ab
+
+pat tge call unary_word_helper("jsr Tge")
+
+pat tgt call unary_word_helper("jsr Tgt")
+
+pat csb $1==2
+  with indexreg wordreg STACK
+  kills ALL
+  gen jmp {addr, "CsbX"}
+
+pat csa $1==2
+  with indexreg wordreg STACK
+  kills ALL
+  gen jmp {addr, "CsaX"}
+
+pat nop
+  with STACK
+  kills ALL
+
+pat dup $1==2
+  with exact constant+labeladdr+localaddr+indexaddr+indexreg
+  yields %1 %1
+
+  with wordreg
+  yields %1 %1
+
+pat dup $1==4
+  with exact values values
+  yields %2 %1 %2 %1
+
+  with STACK
+  uses workregs
+  gen tsx.
+      ldab {idx, 3}
+      ldaa {idx, 2}
+      pshb.
+      psha.
+      ldab {idx, 1}
+      ldaa {idx, 0}
+      pshb.
+      psha.
+
+pat zrl leaving loc 0 stl $1
+pat zre leaving loc 0 ste $1
+
+pat com $1==2
+  with wordreg
+  gen coma.
+      comb.
+      flags_known b
+
+  yields %1
+
+pat ngi $1==2
+  with wordreg
+  gen nega.
+      negb.
+      sbca {immediate, 0}
+      flags_known a
+
+  yields %1
+
+/* These multiply helpers use only AB, X and ABI scratch. */
+pat mli $1==2
+  with indexreg wordreg
+  gen jsr {addr, "Mlix"}
+  yields ab
+
+pat mlu $1==2
+  with indexreg wordreg
+  gen jsr {addr, "Mlux"}
+  yields ab
+
+
+pat stf $1>=0 && $1<=254
+  with exact local+global+zeroword+constant+indirect (values - wordreg - zero_constant)
+  kills memory
+  uses wordreg=%2
+  gen move %1,x
+      stbidx {idx, $1+1}
+      staa {idx, $1}
+      flags_known a
+
+  with indexreg (zero_constant+wordreg)
+  kills memory
+  gen move %2,{word_indexed, %1, $1}
+
+pat stf
+  leaving adp $1 sti 2
+
+pat loc loc cuu $1==4 && $2==2 leaving asp 2
+
+pat loc loc cii $1==4 && $2==2 leaving asp 2
+
+pat loc loc cuu $1==2 && $2==4
+  with values
+  yields %1 {zero_constant, 0}
+
+pat loc loc cii $1==2 && $2==4
+  with wordreg STACK
+  gen pshb.
+      psha.
+      clrb.
+      test %1.1
+      bpl {addr, "1f"}
+      ldab {immediate, 255}
+      1:
+      tba.
+      flags_known a
+
+  yields ab
+
+/* Finish deferred reads before either word store can overwrite them. */
+pat sde
+  with STACK
+  leaving ste $1 ste $1+2
+
+pat sdl
+  with STACK
+  leaving stl $1 stl $1+2
+
+pat sli $1==4
+  with values STACK
+  uses reusing %1,wordreg=%1
+  gen jsr {addr, "Sli4"}
+
+pat sri $1==4
+  with values STACK
+  uses reusing %1,wordreg=%1
+  gen jsr {addr, "Sri4"}
+
+pat sru $1==4
+  with values STACK
+  uses reusing %1,wordreg=%1
+  gen jsr {addr, "Sru4"}
+
+proc binary_long example xor
+  with STACK
+  uses wordreg,indexreg
+  gen tsx.
+      ldab {idx, 7}
+      ldaa {idx, 6}
+      opb[1] {idx, 3}
+      opa[2] {idx, 2}
+      stbidx {idx, 7}
+      staa {idx, 6}
+      ldab {idx, 5}
+      ldaa {idx, 4}
+      opb[3] {idx, 1}
+      opa[2] {idx, 0}
+      stbidx {idx, 5}
+      staa {idx, 4}
+      ins.
+      ins.
+      ins.
+      ins.
+
+pat and $1==4 call binary_long("andb","anda","andb")
+pat ior $1==4 call binary_long("orab","oraa","orab")
+pat xor $1==4 call binary_long("eorb","eora","eorb")
+pat adi $1==4 call binary_long("addb","adca","adcb")
+pat adu $1==4 call binary_long("addb","adca","adcb")
+pat sbi $1==4 call binary_long("subb","sbca","sbcb")
+pat sbu $1==4 call binary_long("subb","sbca","sbcb")
+
+proc byte_global_update example lae loi inc loc loc ciu lae sti
+  kills memory
+  gen incaddr[1] {addr, $1}
+
+pat lae loi inc loc loc ciu lae sti $1==$7 && $2==1 && $4==2 && $5==2 && $8==1
+  call byte_global_update("inc")
+pat lae loi dec loc loc ciu lae sti $1==$7 && $2==1 && $4==2 && $5==2 && $8==1
+  call byte_global_update("dec")
+
+pat lae loi loc loc cii inc lae sti $1==$7 && $2==1 && $3==1 && $4==2 && $8==1
+  call byte_global_update("inc")
+pat lae loi loc loc cii dec lae sti $1==$7 && $2==1 && $3==1 && $4==2 && $8==1
+  call byte_global_update("dec")
+
+pat lal loi inc loc loc ciu lal sti $2==1 && $4==2 && $5==2 && $1==$7 && $8==1
+    && $1>=(0-240) && $1<=15
+  kills memory
+  gen move {framebase, "LBl"},x
+      incidx {idx, 240+$1}
+
+pat lae loi $2==1
+  yields {byte_global, $1}
+
+pat lae loi $2==2
+  yields {global, $1}
+
+pat lal loi $2==2 && $1>=(0-240) && $1<=14 && inreg($1)==0
+  yields {unaliased_local, 240+$1}
+
+pat lal loi $2==2 && $1>=(0-240) && $1<=14
+  yields {stack_local, 240+$1}
+
+pat lae
+  yields {labeladdr, $1}
+
+pat lal
+  yields {localaddr, $1}
+
+pat loe
+  yields {global, $1}
+
+pat lde
+  yields {global, $1+2} {global, $1}
+
+/* RETURN already contains the result; Ret0 only removes this frame. */
+pat lfr ret $1==$2
+  with STACK
+  kills ALL
+  gen jmp {addr, "Ret0"}
+
+pat asp lfr ret $2==$3
+  with STACK
+  kills ALL
+  gen jmp {addr, "Ret0"}
+
+pat lfr $1==2
+  yields {zeroword, "RETURN"}
+
+pat lfr $1==4
+  yields {zeroword, "RETURN+2"} {zeroword, "RETURN"}
+
+pat lfr $1==8
+  yields {zeroword, "RETURN+6"} {zeroword, "RETURN+4"}
+         {zeroword, "RETURN+2"} {zeroword, "RETURN"}
+
+/* INS preserves AB/X and is smaller than the 16-byte general adjustment. */
+pat asp $1>2 && $1<16 && ($1 & 1)==0
+  with exact values
+  leaving asp $1-2
+
+  with STACK
+  gen ins.
+      ins.
+  leaving asp $1-2
+
+pat asp $1==2
+  with exact values
+
+  with STACK
+  gen ins.
+      ins.
+
+pat asp
+  with STACK
+  gen ldab {immediate, $1 & 255}
+      ldaa {immediate, ($1 >> 8) & 255}
+      sts {direct, "TMP"}
+      addb {direct, "TMP+1"}
+      adca {direct, "TMP"}
+      stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      lds {direct, "TMP"}
+
+pat stl $1<(0-240) || $1>14 leaving lal $1 sti 2
+
+pat stl inreg($1)==0
+  with zero_constant+wordreg
+  kills local %off<240+$1+2 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+2, indirect+byte_indexed+word_indexed
+  gen move %1,{unaliased_local, 240+$1}
+
+pat stl
+  with zero_constant+wordreg
+  kills local %off<240+$1+2 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+2, indirect+byte_indexed+word_indexed
+  gen move %1,{stack_local, 240+$1}
+
+pat ste
+  with indexreg
+  kills global+zeroword+byte_global+indirect+byte_indexed+word_indexed
+  gen move %1,{global, $1}
+
+  with zero_constant+wordreg
+  kills global+zeroword+byte_global+indirect+byte_indexed+word_indexed
+  gen move %1,{global, $1}
+
+pat sti $1==4 leaving adp 0 sti $1
+pat sti $1==8 leaving adp 0 sti $1
+
+/* Keep X fixed and advance the store offset one word at a time. */
+pat adp sti $1>=0 && $1+$2<=256 && $2>=4 && $2<=8 && ($2 & 1)==0
+  with indexreg STACK
+  kills memory
+  gen pula.
+      pulb.
+      stbidx {idx, $1+1}
+      staa {idx, $1}
+      flags_known a
+  yields %1
+  leaving adp $1+2 sti $2-2
+
+pat sti $1==1
+  with indexaddr frame_sources
+  kills memory
+  uses bytelo
+  gen stx {direct, "ADDR"}
+      move %2,%a
+      ldx {direct, "ADDR"}
+      stbidx {idx, %1.off}
+      flags_known b
+
+  with labeladdr low_sources
+  kills memory
+  uses reusing %2,bytelo=%2
+  gen stab {addr, %1.name}
+      flags_known b
+
+  with indexaddr (low_sources - frame_sources)
+  kills memory
+  uses reusing %2,bytelo=%2
+  gen stbidx {idx, %1.off}
+      flags_known b
+
+  with exact local+global+zeroword+constant+indirect low_sources
+  kills memory
+  uses reusing %2,bytelo=%2
+  gen move %1,x
+      stbidx {idx, 0}
+      flags_known b
+
+  with labeladdr zero_constant
+  kills memory
+  gen clr {addr, %1.name}
+
+  with indexaddr zero_constant
+  kills memory
+  gen clr {idx, %1.off}
+
+  with labeladdr wordreg
+  kills memory
+  gen stab {addr, %1.name}
+      flags_known b
+
+  with indexaddr wordreg
+  kills memory
+  gen stbidx {idx, %1.off}
+      flags_known b
+
+pat sti $1==2
+  with labeladdr indexreg
+  kills memory
+  gen move %2,{global, %1.name}
+
+  with labeladdr (zero_constant+wordreg)
+  kills memory
+  gen move %2,{global, %1.name}
+
+  with exact local+global+zeroword+constant+indirect (values - wordreg - zero_constant)
+  kills memory
+  uses wordreg=%2
+  gen move %1,x
+      stbidx {idx, 1}
+      staa {idx, 0}
+      flags_known a
+
+  with indexaddr (zero_constant+wordreg)
+  kills memory
+  gen move %2,{word_indexed, %1.reg, %1.off}
+
+/* Each kind describes its setup and high/low operands. */
+#define WORD_OPERAND(...) {__VA_ARGS__}
+
+#define SOURCE_WORDREG(kind) kind wordreg
+#define WORDREG_SOURCE(kind) wordreg kind
+
+#define WORD_CASE(pattern, setup, high, low) \
+  with pattern \
+  gen setup \
+      opb[1] low \
+      opa[2] high \
+      flags_known a \
+  yields ab
+
+/* WORD_CASES(WORDREG_SOURCE, %2), global:
+ * with wordreg global
+ * gen opb[1] {addr, %2.name+1}
+ *     opa[2] {addr, %2.name}
+ *     flags_known a
+ * yields ab
+ */
+#define WORD_CASES(match, operand) \
+  WORD_CASE(match(zeroword), , \
+      WORD_OPERAND(direct, operand.name), \
+      WORD_OPERAND(direct, operand.name+1)) \
+  WORD_CASE(match(byte_indexed), , \
+      WORD_OPERAND(immediate, 0), \
+      operand) \
+  WORD_CASE(match(word_indexed), , \
+      operand, \
+      WORD_OPERAND(word_indexed, operand.reg, operand.off+1)) \
+  WORD_CASE(match(constant), , \
+      WORD_OPERAND(immediate, (operand.value >> 8) & 255), \
+      WORD_OPERAND(immediate, operand.value & 255)) \
+  WORD_CASE(match(byte_local), LOAD_FRAME, \
+      WORD_OPERAND(immediate, 0), \
+      WORD_OPERAND(idx, operand.off)) \
+  WORD_CASE(match(byte_global), , \
+      WORD_OPERAND(immediate, 0), \
+      WORD_OPERAND(addr, operand.name)) \
+  WORD_CASE(match(local), LOAD_FRAME, \
+      WORD_OPERAND(idx, operand.off), \
+      WORD_OPERAND(idx, operand.off+1)) \
+  WORD_CASE(match(global), , \
+      WORD_OPERAND(addr, operand.name), \
+      WORD_OPERAND(addr, operand.name+1)) \
+  WORD_CASE(match(indexreg), stx WORD_OPERAND(direct, "TMP"), \
+      WORD_OPERAND(direct, "TMP"), \
+      WORD_OPERAND(direct, "TMP+1"))
+
+/* pat sbi $1==2 call binary_word("subb","sbca") */
+proc binary_word example adi
+  with wordreg global+zeroword+byte_global+constant
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      move %2,%1
+      opb[1] {direct, "TMP+1"}
+      opa[2] {direct, "TMP"}
+      flags_known a
+
+  yields ab
+
+  with wordreg local+byte_local+indirect
+  uses indexreg
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      move %2,%1
+      opb[1] {direct, "TMP+1"}
+      opa[2] {direct, "TMP"}
+      flags_known a
+
+  yields ab
+
+  WORD_CASES(SOURCE_WORDREG, %1)
+
+/* pat adi $1==2 call commutative_word("addb","adca") */
+proc commutative_word example adi
+  WORD_CASES(WORDREG_SOURCE, %2)
+  WORD_CASES(SOURCE_WORDREG, %1)
+
+  with exact wordreg STACK
+  gen tsx.
+      opb[1] {idx, 1}
+      opa[2] {idx, 0}
+      ins.
+      ins.
+  yields ab
+
+pat adi $1==2 call commutative_word("addb","adca")
+pat adu $1==2 call commutative_word("addb","adca")
+pat ads $1==2 call commutative_word("addb","adca")
+pat sbi $1==2 call binary_word("subb","sbca")
+pat sbu $1==2 call binary_word("subb","sbca")
+pat and $1==2 call commutative_word("andb","anda")
+pat ior $1==2 call commutative_word("orab","oraa")
+pat xor $1==2 call commutative_word("eorb","eora")
+
+pat inc
+  with wordreg
+  gen addb {immediate, 1}
+      adca {immediate, 0}
+      flags_known a
+
+  yields %1
+
+pat ine
+  kills memory
+  gen ldx {addr, $1}
+      inx.
+      stx {addr, $1}
+      flags_known x
+
+pat dee
+  kills memory
+  gen ldx {addr, $1}
+      dex.
+      stx {addr, $1}
+      flags_known x
+
+pat adp $1>=0 && $1<=254
+  /* Read the pending operand before replacing its X pointer. */
+  with exact local+global+zeroword+labeladdr+constant byte_indexed+word_indexed
+  uses wordreg=%2
+  gen move %1,x
+  yields %a {indexaddr, x, $1}
+
+  with indexreg
+  yields {indexaddr, %1, $1}
+
+  with wordreg
+  gen addb {immediate, $1 & 255}
+      adca {immediate, ($1 >> 8) & 255}
+      flags_known a
+
+  yields %1
+
+pat adp
+  leaving loc $1 adi 2
+
+pat loc and $1==255 && $2==2
+  with exact unsigned_bytes
+  yields %1
+
+  with wordreg
+  yields {unsigned_byte, b}
+
+  with signed_byte
+  yields {unsigned_byte, %1.reg}
+
+
+pat loc and $1>=0 && $1<255 && $2==2
+  with low_bytes
+  uses reusing %1,bytelo=%1
+  gen andb {immediate, $1}
+      flags_known b
+  yields {unsigned_byte, %a}
+
+  with wordreg
+  gen andb {immediate, $1}
+      flags_known b
+  yields {unsigned_byte, b}
+
+pat loc loc ciu leaving loc $1 loc $2 cii
+pat loc loc cui leaving loc $1 loc $2 cuu
+
+pat loc loc cii $1==$2
+
+pat loc loc cuu $1==$2
+
+pat loc loc cii loc loc cii $1==1 && $2==2 && $4==1 && $5==2
+  leaving loc 1 loc 2 cii
+
+pat loc loc cii $1==1 && $2==2
+  with low_sources
+  uses reusing %1,bytelo=%1
+  yields {signed_byte, %a}
+
+  with wordreg
+  yields {signed_byte, b}
+
+
+pat loc loc cuu $1==1 && $2==2
+  with low_sources
+  uses reusing %1,bytelo=%1
+  yields {unsigned_byte, %a}
+
+  with wordreg
+  yields {unsigned_byte, b}
+
+
+pat ciu leaving cii
+pat cui leaving cuu
+
+pat loc sli $1==0 && $2==2
+  with values
+  yields %1
+
+pat loc sli $1>=1 && $1<=4 && $2==2
+  with wordreg
+  gen aslb.
+      rola.
+      flags_known a
+
+  yields %1
+  leaving loc $1-1 sli 2
+
+pat loc sri $1==0 && $2==2
+  with values
+  yields %1
+
+pat loc sri $1>=1 && $1<=4 && $2==2
+  with signed_byte
+  gen asrb.
+      flags_known b
+  yields %1
+  leaving loc $1-1 sri 2
+
+  with unsigned_bytes
+  uses reusing %1,bytelo=%1
+  gen lsrb.
+      flags_known b
+  yields {unsigned_byte, %a}
+  leaving loc $1-1 sri 2
+
+  with wordreg
+  gen asra.
+      rorb.
+      flags_known b
+
+  yields %1
+  leaving loc $1-1 sri 2
+
+pat loc sru $1==0 && $2==2
+  with values
+  yields %1
+
+pat loc sru $1>=1 && $1<=4 && $2==2
+  with unsigned_bytes
+  uses reusing %1,bytelo=%1
+  gen lsrb.
+      flags_known b
+  yields {unsigned_byte, %a}
+  leaving loc $1-1 sru 2
+
+  with wordreg
+  gen lsra.
+      rorb.
+      flags_known b
+
+  yields %1
+  leaving loc $1-1 sru 2
+
+pat loc slu $2==2 leaving loc $1 sli $2
+
+/* Shift helpers read the count from B, then pop the value into AB. */
+pat loc sli $2==2 call shift_by_constant("jsr Sli2")
+
+pat loc sri $2==2 call shift_by_constant("jsr Sri2")
+
+pat loc sru $2==2 call shift_by_constant("jsr Sru2")
+
+pat sli $1==2 call binary_word_helper("jsr Sli2")
+
+pat slu leaving sli $1
+
+pat sri $1==2 call binary_word_helper("jsr Sri2")
+
+pat sru $1==2 call binary_word_helper("jsr Sru2")
+
+proc byte_constant_branch example loc blt
+  with signed_byte STACK
+  gen cmpb {immediate, $1}
+      jxx[1] {addr, $2}
+
+  with unsigned_bytes STACK
+  uses reusing %1,bytelo=%1
+  gen cmpb {immediate, $1}
+      jxx[2] {addr, $2}
+
+  with wordreg STACK
+  gen subb {immediate, $1}
+      sbca {immediate, 0}
+      jxx[1] {addr, $2}
+
+pat loc blt $1>=0 && $1<=127 call byte_constant_branch("blt","bcs")
+pat loc bge $1>=0 && $1<=127 call byte_constant_branch("bge","bcc")
+
+proc subtract_constant_branch example loc blt
+  with unsigned_bytes STACK
+  uses reusing %1,bytelo=%1
+  gen cmpb {immediate, $1}
+      jxx[2] {addr, $2}
+
+  with wordreg STACK
+  gen subb {immediate, $1}
+      sbca {immediate, 0}
+      jxx[1] {addr, $2}
+
+proc signed_constant_branch example loc blt
+  with unsigned_bytes STACK
+  uses reusing %1,bytelo=%1
+  gen cmpb {immediate, $1}
+      jxx[3] {addr, $2}
+
+  with wordreg STACK
+  gen tsta.
+      jxx[1] {addr, $2}
+      jxx[2] {addr, "1f"}
+      cmpb {immediate, $1}
+      jxx[3] {addr, $2}
+      1:
+
+pat loc blt $1>=0 && $1<=255 call subtract_constant_branch("blt","bcs")
+pat loc ble $1>=0 && $1<255 leaving loc $1+1 blt $2
+pat loc ble $1>=0 && $1<=255 call signed_constant_branch("blt","bgt","bls")
+pat loc bgt $1>=0 && $1<255 leaving loc $1+1 bge $2
+pat loc bgt $1>=0 && $1<=255 call signed_constant_branch("bgt","blt","bhi")
+pat loc bge $1>=0 && $1<=255 call subtract_constant_branch("bge","bcc")
+
+pat beq
+  BYTE_COMPARE_CASES(beq, $1)
+  WORD_COMPARE_CASES(BRANCH_EQUAL, $1)
+
+  with indexreg wordreg STACK
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      cpx {direct, "TMP"}
+      beq {addr, $1}
+
+  with wordreg indexreg STACK
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      cpx {direct, "TMP"}
+      beq {addr, $1}
+
+
+pat bne
+  BYTE_COMPARE_CASES(bne, $1)
+  WORD_COMPARE_CASES(BRANCH_NOT_EQUAL, $1)
+
+  with indexreg wordreg STACK
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      cpx {direct, "TMP"}
+      bne {addr, $1}
+
+  with wordreg indexreg STACK
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      cpx {direct, "TMP"}
+      bne {addr, $1}
+
+
+pat zne
+  with exact low_bytes STACK
+  uses reusing %1,bytelo=%1
+  gen test %a
+      bne {addr, $1}
+
+  with indexreg STACK
+  gen test %1
+      bne {addr, $1}
+
+  with wordreg STACK
+  gen test %1.1
+      bne {addr, $1}
+      test %1.2
+      bne {addr, $1}
+
+pat zeq
+  with exact low_bytes STACK
+  uses reusing %1,bytelo=%1
+  gen test %a
+      beq {addr, $1}
+
+  with indexreg STACK
+  gen test %1
+      beq {addr, $1}
+
+  with wordreg STACK
+  gen test %1.1
+      bne {addr, "1f"}
+      test %1.2
+      beq {addr, $1}
+      1:
+
+pat dvi $1==2
+  with indexreg wordreg
+  gen stx {direct, "ARTH"}
+      jsr {addr, "Dvi"}
+  yields ab
+
+pat dvu $1==2
+  with indexreg wordreg
+  gen stx {direct, "ARTH"}
+      jsr {addr, "Dvu"}
+  yields ab
+
+pat rmi $1==2
+  with indexreg wordreg
+  gen stx {direct, "ARTH"}
+      jsr {addr, "Rmi"}
+  yields ab
+
+pat rmu $1==2
+  with indexreg wordreg
+  gen stx {direct, "ARTH"}
+      jsr {addr, "Rmu"}
+  yields ab
+
+pat lal sti $2==1 && $1>=(0-240) && $1<=15
+  with low_sources
+  kills local %off<240+$1+1 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+1, indirect+byte_indexed+word_indexed
+  uses reusing %1,bytelo=%1
+  gen move {framebase, "LBl"},x
+      stbidx {idx, 240+$1}
+      flags_known b
+
+  with zero_constant
+  kills local %off<240+$1+1 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+1, indirect+byte_indexed+word_indexed
+  gen move {framebase, "LBl"},x
+      clr {idx, 240+$1}
+
+  with wordreg
+  kills local %off<240+$1+1 && %off+2>240+$1, byte_local %off>=240+$1 && %off<240+$1+1, indirect+byte_indexed+word_indexed
+  gen move {framebase, "LBl"},x
+      stbidx {idx, 240+$1}
+      flags_known b
+
+pat lal loi $2==1 && $1>=(0-240) && $1<=15
+  yields {byte_local, 240+$1}
+
+pat loc bne $1>=0 && $1<=255
+  with indexreg STACK
+  gen cpx {immediate, $1}
+      bne {addr, $2}
+
+  with unsigned_bytes STACK
+  uses reusing %1,bytelo=%1
+  gen cmpb {immediate, $1}
+      bne {addr, $2}
+
+  with wordreg STACK
+  gen cmpb {immediate, $1}
+      bne {addr, $2}
+      tsta.
+      bne {addr, $2}
+
+pat loc beq
+  with indexreg STACK
+  gen cpx {immediate, $1}
+      beq {addr, $2}
+
+  with wordreg STACK
+  gen cmpb {immediate, $1 & 255}
+      bne {addr, "1f"}
+      cmpa {immediate, ($1 >> 8) & 255}
+      beq {addr, $2}
+      1:
+
+pat loc bne
+  with indexreg STACK
+  gen cpx {immediate, $1}
+      bne {addr, $2}
+
+  with wordreg STACK
+  gen cmpb {immediate, $1 & 255}
+      bne {addr, $2}
+      cmpa {immediate, ($1 >> 8) & 255}
+      bne {addr, $2}
+
+pat cal
+  with STACK
+  kills ALL
+  gen jsr {addr, $1}
+
+/* MES 14 lets branch joins carry their top word in AB. */
+pat lab topeltsize($1)==2 && !fallthrough($1)
+  with STACK
+  kills ALL
+  gen labeldef $1
+  yields ab
+
+pat lab topeltsize($1)==2 && fallthrough($1)
+  with values STACK
+  kills ALL
+  uses reusing %1,wordreg=%1
+  gen labeldef $1
+  yields ab
+
+pat lab topeltsize($1)!=2
+  with STACK
+  kills ALL
+  gen labeldef $1
+
+pat bra topeltsize($1)==2
+  with values STACK
+  uses reusing %1,wordreg=%1
+  gen bra {addr, $1}
+
+pat bra topeltsize($1)!=2
+  with STACK
+  gen bra {addr, $1}
+
+pat ret $1==0
+  with STACK
+  kills ALL
+  gen jmp {addr, "Ret0"}
+
+pat loc $1==0
+  yields {zero_constant, 0}
+
+pat loc
+  yields {integer_constant, $1}
+
+pat ldc
+  yields {integer_constant, loww($1)} {integer_constant, highw($1)}
+
+pat ldl $1<(0-240) || $1>12 leaving lal $1 loi 4
+
+pat ldl
+  yields {stack_local, 240+$1+2} {stack_local, 240+$1}
+
+pat lal loi $2==4 && $1>=(0-240) && $1<=12
+  yields {stack_local, 240+$1+2} {stack_local, 240+$1}
+
+pat lal loi $2==8 && $1>=(0-240) && $1<=8
+  yields {stack_local, 240+$1+6} {stack_local, 240+$1+4}
+         {stack_local, 240+$1+2} {stack_local, 240+$1}
+
+pat adf $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Adf4"}
+
+pat adf $1==8
+  with STACK
+  kills ALL
+  gen jsr {addr, "Adf8"}
+
+pat ret $1==4
+  with STACK
+  gen pula.
+      pulb.
+      jmp {addr, "Ret4"}
+
+pat ret $1==8
+  with STACK
+  gen jmp {addr, "Ret8"}
+
+pat lol $1<(0-240) || $1>14 leaving lal $1 loi 2
+
+/* Unassigned register hints still guarantee that this slot has no aliases. */
+pat lol inreg($1)==0
+  yields {unaliased_local, 240+$1}
+
+pat lol
+  yields {stack_local, 240+$1}
+
+pat lof $1>=0 && $1<=254
+  /* Read the pending operand before replacing its X pointer. */
+  with exact local+global+zeroword+labeladdr+constant byte_indexed+word_indexed
+  uses wordreg=%2
+  gen move %1,x
+  yields %a {word_indexed, x, $1}
+
+  with indexreg
+  yields {word_indexed, %1, $1}
+
+pat loi $1==4
+  with indexreg
+  yields {word_indexed, %1, 2} {word_indexed, %1, 0}
+
+pat loi $1==8
+  with indexreg
+  yields {word_indexed, %1, 6} {word_indexed, %1, 4} {word_indexed, %1, 2} {word_indexed, %1, 0}
+
+pat loi $1==1
+  with indexaddr
+  yields {byte_indexed, %1.reg, %1.off}
+
+  /* Read the pending operand before replacing its X pointer. */
+  with exact local+global+zeroword+labeladdr+constant byte_indexed+word_indexed
+  uses wordreg=%2
+  gen move %1,x
+  yields %a {byte_indexed, x, 0}
+
+pat loi $1==2
+  with indexaddr
+  yields {word_indexed, %1.reg, %1.off}
+
+  /* Read the pending operand before replacing its X pointer. */
+  with exact local+global+zeroword+labeladdr+constant byte_indexed+word_indexed
+  uses wordreg=%2
+  gen move %1,x
+  yields %a {word_indexed, x, 0}
+
+pat lil $1<(0-240) || $1>14 leaving lol $1 loi 2
+
+pat lil inreg($1)==0 leaving lol $1 loi 2
+
+pat lil
+  yields {indirect, 240+$1}
+
+pat ret $1==2
+  with wordreg
+  gen jmp {addr, "Ret2"}
+
+/* General EM operations; fixed-size fast paths are defined above. */
+
+/* Keep EM source locations available to the runtime trap handler. */
+pat fil
+  with STACK
+  kills ALL
+  uses indexreg
+  gen ldxi {labeladdr, $1}
+      stx {addr, "hol0+4"}
+
+pat lin
+  with STACK
+  kills ALL
+  uses indexreg
+  gen ldx {immediate, $1}
+      stx {addr, "hol0"}
+
+pat lni
+  with STACK
+  kills ALL
+  uses indexreg
+  gen ldx {addr, "hol0"}
+      inx.
+      stx {addr, "hol0"}
+
+/* The size is an EM operand; both input blocks are already on the stack. */
+/* pat cms defined($1) call sized_word_result("jsr Cms") */
+proc sized_word_result example cms
+  with STACK
+  kills ALL
+  uses wordreg
+  gen ldab {immediate, $1 & 255}
+      ldaa {immediate, ($1 >> 8) & 255}
+      jsr[1].
+  yields ab
+
+/* pat lar $1==2 call stack_word_operation("jsr Lar") */
+proc stack_word_operation example lar
+  with values STACK
+  kills ALL
+  uses reusing %1,wordreg=%1
+  gen jsr[1].
+
+pat cms defined($1) && $1!=2 call sized_word_result("jsr Cms")
+pat cms !defined($1) call binary_word_helper("jsr Cms")
+pat inn defined($1) call sized_word_result("jsr Inn")
+pat inn !defined($1) call binary_word_helper("jsr Inn")
+pat aar $1==2 call binary_word_helper("jsr Aar")
+pat lar $1==2 call stack_word_operation("jsr Lar")
+pat sar $1==2 call stack_word_operation("jsr Sar")
+pat cii call binary_word_helper("jsr Cii")
+pat cuu leaving cii
+
+/* Copy a block backwards so its first byte becomes the stack top. */
+pat loi $1>2 && $1!=4 && $1!=8 && ($1 & 1)==0
+  with wordreg STACK
+  kills ALL
+  uses indexreg
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      addb {immediate, $1 & 255}
+      adca {immediate, ($1 >> 8) & 255}
+      stab {direct, "TMP2+1"}
+      staa {direct, "TMP2"}
+      ldx {direct, "TMP2"}
+      1:
+      dex.
+      ldab {idx, 0}
+      pshb.
+      cpx {direct, "TMP"}
+      bne {addr, "1b"}
+
+/* AB holds the byte count; both blocks are on the physical stack. */
+#define BLOCK_BINARY_BODY \
+    tsta. \
+    bne {addr, "2f"} \
+    tstb. \
+    beq {addr, "9f"} \
+    2: \
+    tsx. \
+    stx {direct, "ADDR"} \
+    stab {direct, "ADDR+3"} \
+    staa {direct, "ADDR+2"} \
+    addb {direct, "ADDR+1"} \
+    adca {direct, "ADDR"} \
+    stab {direct, "ADDR+1"} \
+    staa {direct, "ADDR"} \
+    addb {direct, "ADDR+3"} \
+    adca {direct, "ADDR+2"} \
+    stab {direct, "ADDR+3"} \
+    staa {direct, "ADDR+2"} \
+    ldx {direct, "ADDR"} \
+    1: \
+    pulb. \
+    opb[1] {idx, 0} \
+    stbidx {idx, 0} \
+    inx. \
+    cpx {direct, "ADDR+2"} \
+    bne {addr, "1b"} \
+    9:
+
+/* pat and !defined($1) call block_binary("andb") */
+proc block_binary example and
+  with values STACK
+  kills ALL
+  uses reusing %1,wordreg=%1
+  gen BLOCK_BINARY_BODY
+
+/* pat and defined($1) call sized_block_binary("andb") */
+proc sized_block_binary example and
+  with STACK
+  kills ALL
+  uses wordreg
+  gen ldab {immediate, $1 & 255}
+      ldaa {immediate, ($1 >> 8) & 255}
+      BLOCK_BINARY_BODY
+
+pat and defined($1) && $1!=2 && $1!=4 call sized_block_binary("andb")
+pat ior defined($1) && $1!=2 && $1!=4 call sized_block_binary("orab")
+pat xor defined($1) && $1!=2 && $1!=4 call sized_block_binary("eorb")
+pat and !defined($1) call block_binary("andb")
+pat ior !defined($1) call block_binary("orab")
+pat xor !defined($1) call block_binary("eorb")
+
+pat ass $1==2
+  with wordreg STACK
+  kills ALL
+  gen sts {direct, "TMP"}
+      addb {direct, "TMP+1"}
+      adca {direct, "TMP"}
+      stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      lds {direct, "TMP"}
+
+pat dup defined($1) && $1!=2 && $1!=4
+  with STACK
+  kills ALL
+  uses indexreg
+  gen ldx {immediate, $1}
+      jsr {addr, "DupX"}
+
+pat exg defined($1)
+  with STACK
+  kills ALL
+  uses wordreg
+  gen ldab {immediate, $1 & 255}
+      ldaa {immediate, ($1 >> 8) & 255}
+      jsr {addr, "Exg"}
+
+pat set defined($1)
+  with wordreg STACK
+  kills ALL
+  uses indexreg
+  gen ldx {immediate, $1}
+      jsr {addr, "Set"}
+pat set !defined($1)
+  with indexreg wordreg STACK
+  kills ALL
+  gen jsr {addr, "Set"}
+
+proc rotate_block example rol
+  with wordreg STACK
+  kills ALL
+  uses indexreg
+  gen ldx {immediate, $1}
+      jsr[1].
+
+pat rol defined($1) call rotate_block("jsr Rol")
+pat ror defined($1) call rotate_block("jsr Ror")
+
+pat lxl $1==0 leaving lor 0
+pat lxa $1==0 leaving lor 0 adp 4
+proc static_link example lxl
+  with STACK
+  kills ALL
+  uses wordreg
+  gen ldab {immediate, $1}
+      jsr[1].
+  yields ab
+pat lxl $1>0 && $1<=255 call static_link("jsr Lxl")
+pat lxa $1>0 && $1<=255 call static_link("jsr Lxa2")
+
+pat lor $1==0
+  yields {zeroword, "LB"}
+pat lor $1==1
+  with STACK
+  uses workregs
+  gen tsx.
+      stx {direct, "TMP"}
+      ldab {direct, "TMP+1"}
+      ldaa {direct, "TMP"}
+  yields ab
+pat lor $1==2
+  yields {global, "HP"}
+
+pat lim
+  yields {global, "IGNMASK"}
+pat sim
+  with wordreg STACK
+  kills ALL
+  gen stab {addr, "IGNMASK+1"}
+      staa {addr, "IGNMASK"}
+pat sig
+  with wordreg STACK
+  kills ALL
+  uses indexreg
+  gen ldx {direct, "ERRPROC"}
+      stab {direct, "ERRPROC+1"}
+      staa {direct, "ERRPROC"}
+      stx {direct, "TMP"}
+      ldab {direct, "TMP+1"}
+      ldaa {direct, "TMP"}
+  yields ab
+pat trp
+  with wordreg STACK
+  kills ALL
+  gen jsr {addr, "Trap"}
+pat rck $1==2 call stack_word_operation("jsr Rck")
+
+pat zer $1==0
+pat zer $1>0
+  with STACK
+  kills ALL
+  uses workregs
+  gen ldx {immediate, $1}
+      clrb.
+      1:
+      pshb.
+      dex.
+      bne {addr, "1b"}
+
+pat rmu $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Rmu4"}
+
+pat dus $1==2 call stack_word_operation("jsr DupAB")
+pat rtt
+  with STACK
+  kills ALL
+  gen jmp {addr, "Rtt"}
+
+pat dvu $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Dvu4"}
+pat dvi $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Dvi4"}
+pat rmi $1==4
+  with STACK
+  kills ALL
+  gen jsr {addr, "Rmi4"}
+
+pat lof leaving adp $1 loi 2
+
+pat sti $1>2 && $1!=4 && $1!=8 && ($1 & 1)==0
+  with wordreg STACK
+  kills ALL
+  uses indexreg
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      addb {immediate, $1 & 255}
+      adca {immediate, ($1 >> 8) & 255}
+      stab {direct, "TMP2+1"}
+      staa {direct, "TMP2"}
+      ldx {direct, "TMP"}
+      1:
+      pulb.
+      stbidx {idx, 0}
+      inx.
+      cpx {direct, "TMP2"}
+      bne {addr, "1b"}
+
+pat str $1==0
+  with wordreg STACK
+  kills ALL
+  gen stab {direct, "LB+1"}
+      staa {direct, "LB"}
+      subb {immediate, 240}
+      sbca {immediate, 0}
+      stab {direct, "LBl+1"}
+      staa {direct, "LBl"}
+pat str $1==1
+  with wordreg STACK
+  kills ALL
+  uses indexreg
+  gen stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      ldx {direct, "TMP"}
+      txs.
+pat str $1==2
+  with wordreg STACK
+  kills ALL
+  gen stab {addr, "HP+1"}
+      staa {addr, "HP"}
+
+pat blm $1==0 leaving asp 4
+pat blm $1>0
+  with STACK
+  kills ALL
+  uses indexreg
+  gen ldx {immediate, $1}
+      stx {direct, "NBYTES"}
+      jsr {addr, "Blm"}
+
+/* Negation is zero minus the value. */
+pat ngi $1==4 leaving ldc 0 exg 4 sbi 4
+pat ldf leaving adp $1 loi 4
+
+pat sdf leaving adp $1 sti 4
+
+pat com $1==0
+pat com defined($1) && $1>0 && $1!=2
+  with STACK
+  kills ALL
+  uses workregs
+  gen tsx.
+      stx {direct, "TMP"}
+      ldab {direct, "TMP+1"}
+      ldaa {direct, "TMP"}
+      addb {immediate, $1 & 255}
+      adca {immediate, ($1 >> 8) & 255}
+      stab {direct, "TMP2+1"}
+      staa {direct, "TMP2"}
+      1:
+      comidx {idx, 0}
+      inx.
+      cpx {direct, "TMP2"}
+      bne {addr, "1b"}
+
+/* Match CG's floating-point interface; these runtime entries trap Eillins. */
+proc floating_operation example sbf
+  with STACK
+  kills ALL
+  gen jsr[1].
+
+pat sbf $1==4 call floating_operation("jsr Sbf4")
+pat sbf $1==8 call floating_operation("jsr Sbf8")
+pat mlf $1==4 call floating_operation("jsr Mlf4")
+pat mlf $1==8 call floating_operation("jsr Mlf8")
+pat dvf $1==4 call floating_operation("jsr Dvf4")
+pat dvf $1==8 call floating_operation("jsr Dvf8")
+pat ngf $1==4 call floating_operation("jsr Ngf4")
+pat ngf $1==8 call floating_operation("jsr Ngf8")
+pat zrf $1==4 call floating_operation("jsr Zrf4")
+pat zrf $1==8 call floating_operation("jsr Zrf8")
+pat cmf $1==4 call floating_operation("jsr Cmf4")
+pat cmf $1==8 call floating_operation("jsr Cmf8")
+pat fef $1==4 call floating_operation("jsr Fef4")
+pat fef $1==8 call floating_operation("jsr Fef8")
+pat fif $1==4 call floating_operation("jsr Fif4")
+pat fif $1==8 call floating_operation("jsr Fif8")
+pat cfi call floating_operation("jsr Cfi")
+pat cif call floating_operation("jsr Cif")
+pat cuf call floating_operation("jsr Cuf")
+pat cff call floating_operation("jsr Cff")
+pat cfu call floating_operation("jsr Cfu")
+
+pat dch leaving loi 2
+
+pat gto
+  with STACK
+  kills ALL
+  uses indexreg
+  gen ldxi {labeladdr, $1}
+      jmp {addr, "Gto"}
+
+pat lpb leaving adp 2
+
+/* Runtime byte count in X; source pointer in AB. */
+pat los $1==2
+  with indexreg wordreg STACK
+  kills ALL
+  gen stx {direct, "TMP2"}
+      stab {direct, "TMP+1"}
+      staa {direct, "TMP"}
+      addb {direct, "TMP2+1"}
+      adca {direct, "TMP2"}
+      stab {direct, "TMP2+1"}
+      staa {direct, "TMP2"}
+      ldx {direct, "TMP2"}
+      cpx {direct, "TMP"}
+      beq {addr, "2f"}
+      1:
+      dex.
+      ldab {idx, 0}
+      pshb.
+      cpx {direct, "TMP"}
+      bne {addr, "1b"}
+      2:
+
+pat sts $1==2 call stack_word_operation("jsr Sts")
+pat bls $1==2
+  with values STACK
+  kills ALL
+  uses reusing %1,wordreg=%1
+  gen stab {direct, "NBYTES+1"}
+      staa {direct, "NBYTES"}
+      jsr {addr, "Blm"}

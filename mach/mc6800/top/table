@@ -4,7 +4,7 @@ MAXOP 2;
 
 %%;
 
-OFF1, OFF2 {true};
+OFF1, OFF2, L1, L2 {true};
 
 %%;
 
@@ -18,4 +18,20 @@ ldx <LBl : addb OFF1,x : adca OFF2,x : ldx <LBl
 	-> ldx <LBl : addb OFF1,x : adca OFF2,x ;
 ldx <LBl : subb OFF1,x : sbca OFF2,x : ldx <LBl
 	-> ldx <LBl : subb OFF1,x : sbca OFF2,x ;
+
+/* Skip over an unconditional branch. */
+beq L1 : bra L2 : labdef L1 -> bne L2 : labdef L1 ;
+bne L1 : bra L2 : labdef L1 -> beq L2 : labdef L1 ;
+bge L1 : bra L2 : labdef L1 -> blt L2 : labdef L1 ;
+blt L1 : bra L2 : labdef L1 -> bge L2 : labdef L1 ;
+bgt L1 : bra L2 : labdef L1 -> ble L2 : labdef L1 ;
+ble L1 : bra L2 : labdef L1 -> bgt L2 : labdef L1 ;
+bcs L1 : bra L2 : labdef L1 -> bcc L2 : labdef L1 ;
+bcc L1 : bra L2 : labdef L1 -> bcs L2 : labdef L1 ;
+bhi L1 : bra L2 : labdef L1 -> bls L2 : labdef L1 ;
+bls L1 : bra L2 : labdef L1 -> bhi L2 : labdef L1 ;
+bmi L1 : bra L2 : labdef L1 -> bpl L2 : labdef L1 ;
+bpl L1 : bra L2 : labdef L1 -> bmi L2 : labdef L1 ;
+bvs L1 : bra L2 : labdef L1 -> bvc L2 : labdef L1 ;
+bvc L1 : bra L2 : labdef L1 -> bvs L2 : labdef L1 ;
 %%;

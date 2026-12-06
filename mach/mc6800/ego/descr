@@ -1,0 +1,91 @@
+#include "em_mnem.h"
+
+word_size = 2;
+pointer_size = 2;
+
+register_allocation = {
+    registers = {
+        general = 0;
+        pointer = 0;
+        float = 0;
+        general_as_pointer = false;
+    };
+    /* Rules are tested in order; the final rule must be "default".
+     * Each cost has separate time and space estimates. */
+    scores = {
+        local_variable = (
+            {
+                from = "general";
+                to = "general";
+                rules = ( { when = "default"; time = -1; space = -1; } );
+            }
+        );
+        local_address = (
+            {
+                from = "general";
+                to = "general";
+                rules = ( { when = "default"; time = -1; space = -1; } );
+            }
+        );
+        constant = ( { when = "default"; time = -1; space = -1; } );
+        double_constant = ( { when = "default"; time = -1; space = -1; } );
+        global_address = ( { when = "default"; time = -1; space = -1; } );
+        procedure_address = ( { when = "default"; time = -1; space = -1; } );
+    };
+    opening_costs = {
+        local_variable = (
+            {
+                register_class = "general";
+                rules = ( { when = "default"; time = -1; space = -1; } );
+            }
+        );
+        local_address = (
+            {
+                register_class = "general";
+                rules = ( { when = "default"; time = -1; space = -1; } );
+            }
+        );
+        constant = ( { when = "default"; time = -1; space = -1; } );
+        double_constant = ( { when = "default"; time = -1; space = -1; } );
+        global_address = ( { when = "default"; time = -1; space = -1; } );
+        procedure_address = ( { when = "default"; time = -1; space = -1; } );
+    };
+    /* Indexed by total registers saved, starting at zero. */
+    save_costs = ( { time = 0; space = 0; } );
+};
+
+constant_propagation = {
+    global_access = ( { when = "default"; time = 8; space = 6; } );
+    local_access = ( { when = "default"; time = 10; space = 4; } );
+};
+
+strength_reduction = {
+    overflow_harmful = true;
+    array_bounds_harmful = true;
+    shift_threshold = 0;
+};
+
+common_subexpressions = {
+    time = {
+        addressing_modes = [ op_adp, op_lof, op_loi ];
+        cheap_operations = [ op_cii, op_cui, op_ciu, op_cuu ];
+        lexical_threshold = 1;
+        convert_remainder_to_division = false;
+        excluded_index_shift_counts = [];
+        forbidden_operations = [];
+    };
+    space = {
+        addressing_modes = [ op_adp, op_lof, op_loi ];
+        cheap_operations = [ op_cii, op_cui, op_ciu, op_cuu ];
+        lexical_threshold = 1;
+        convert_remainder_to_division = false;
+        excluded_index_shift_counts = [];
+        forbidden_operations = [];
+    };
+    indirection_limit = 8;
+};
+
+stack_pollution = {
+    /* Return helpers restore SP from LB. */
+    global_allowed = true;
+};

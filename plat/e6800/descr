@@ -20,6 +20,8 @@ var ARCH=mc6800
 var PLATFORM=e6800
 var PLATFORMDIR={EM}/share/ack/{PLATFORM}
 #var CPP_F=-D__unix
+# see util/opt/em_opt.6: keep constant multiplies for the backend.
+var MACHOPT_F=-m0
 var ALIGN=-a0:1 -a1:1 -a2:1 -a3:1 -b0:0 -b1:0x100
 # see. util/opt/em_opt.6: replace multiplies with constants n times.
 var MACHOPT_F=-m0
@@ -32,8 +34,8 @@ var C_INCLUDES=-I{EM}/share/ack/{PLATFORM}/include -I{EM}/share/ack/include/ansi
 name be
 	from .m.g
 	to .s
-	program {EM}/lib/ack/{PLATFORM}/cg
-	args <
+	program {EM}/lib/ack/{PLATFORM}/ncg
+	args -p2 <
 	stdout
 	need .e
 end
